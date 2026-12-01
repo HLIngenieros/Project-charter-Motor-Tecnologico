@@ -289,6 +289,29 @@ describe('resumen del portafolio', () => {
     expect(c.cortes.map((k) => k.fecha)).toEqual(['2026-02-01', '2026-03-15'])
     // A venció el 28 feb sin el 100 %.
     expect(c.ultimoCorte).toMatchObject({ fecha: '2026-03-15', estado: 'atrasada', vencidas: 1 })
+    // A va a medias; B (feb–mar) sigue en 0 a mediados de marzo: con retraso.
+    expect(c.ultimoCorte).toMatchObject({
+      conRetraso: 1,
+      actividades: [{ item: '1', nombre: 'A' }],
+    })
+    expect(c.plan).toBeNull()
+  })
+
+  it('sin corte trae el plan a hoy', async () => {
+    const id = await conCronograma()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-02-10T15:00:00Z'))
+      const c = await resumen(id)
+      expect(c.ultimoCorte).toBeNull()
+      expect(c.plan!.actividades).toEqual([
+        { item: '1', nombre: 'A' },
+        { item: '2', nombre: 'B' },
+      ])
+      expect(c.plan!.pv).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('un cambio del cronograma no altera lo guardado', async () => {

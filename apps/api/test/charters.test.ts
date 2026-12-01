@@ -195,6 +195,8 @@ describe('listar charters', () => {
     const [c] = (await pedir('GET', '/api/charters', ana)).json<CharterResumen[]>()
     expect(c!.ultimoCorte).toBeNull()
     expect(c!.cortes).toEqual([])
+    // Sin cronograma no hay plan.
+    expect(c!.plan).toBeNull()
   })
 
   it('el detalle trae las reglas del charter, con sus umbrales', async () => {
@@ -258,7 +260,11 @@ describe('editar charter', () => {
     const id = await crearCharterPrueba(app, ana)
     const cerrar = await pedir('PATCH', `/api/charters/${id}`, ana, { estado: 'cerrado' })
     expect(cerrar.statusCode).toBe(200)
-    expect(cerrar.json<CharterDetalle>().permisos).toEqual({ editar: false, reabrir: true, compartir: true })
+    expect(cerrar.json<CharterDetalle>().permisos).toEqual({
+      editar: false,
+      reabrir: true,
+      compartir: true,
+    })
 
     const editar = await pedir('PATCH', `/api/charters/${id}`, ana, { nombre: 'X' })
     expect(editar.statusCode).toBe(409)
@@ -270,7 +276,11 @@ describe('editar charter', () => {
 
     const reabrir = await pedir('PATCH', `/api/charters/${id}`, ana, { estado: 'activo' })
     expect(reabrir.statusCode).toBe(200)
-    expect(reabrir.json<CharterDetalle>().permisos).toEqual({ editar: true, reabrir: false, compartir: true })
+    expect(reabrir.json<CharterDetalle>().permisos).toEqual({
+      editar: true,
+      reabrir: false,
+      compartir: true,
+    })
   })
 
   it('el Admin no puede reabrir un charter ajeno', async () => {

@@ -3,6 +3,7 @@ import {
   construirArbol,
   hojasProgramadas,
   pesosCompletos,
+  situacionDeFoto,
   terminacionesPorHoja,
   totalesDeFoto,
   type CorteDetalle,
@@ -11,6 +12,7 @@ import {
   type FechaISO,
   type FilaFoto,
   type Reglas,
+  type SituacionCorte,
 } from '@charter/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { v7 } from 'uuid'
@@ -91,6 +93,26 @@ const pesosIncompletos = () =>
 export async function listarCortes(db: BaseDatos, fila: FilaCharter): Promise<CorteResumen[]> {
   const todos = await cortesConFoto(db, fila.id)
   return todos.map((c) => resumir(c, todos, reglasDeCharter(fila)))
+}
+
+/** Resumen del último corte con la actividad en curso y lo atrasado; null sin cortes. */
+export async function ultimoCorteConSituacion(
+  db: BaseDatos,
+  fila: FilaCharter,
+): Promise<(CorteResumen & SituacionCorte) | null> {
+  const todos = await cortesConFoto(db, fila.id)
+  const ultimo = todos.at(-1)
+  if (!ultimo) return null
+  const reglas = reglasDeCharter(fila)
+  return {
+    ...resumir(ultimo, todos, reglas),
+    ...situacionDeFoto(
+      ultimo.foto,
+      ultimo.fecha,
+      terminacionesPorHoja(todos.map((o) => ({ fecha: o.fecha, avances: o.foto }))),
+      reglas,
+    ),
+  }
 }
 
 export async function detalleCorte(

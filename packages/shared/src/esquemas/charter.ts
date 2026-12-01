@@ -1,5 +1,6 @@
 import type { Estado } from '../calculo/cronograma'
 import type { Reglas } from '../calculo/reglas'
+import type { ActividadEnCurso, SituacionPlan } from '../calculo/situacion'
 import type { FechaISO } from '../calculo/tipos'
 import type { Indicador, Riesgo, Rubro } from './complementos'
 import { z } from './zod'
@@ -146,7 +147,13 @@ export interface CharterResumen {
     ev: number
     estado: Estado
     vencidas: number
+    /** Hojas en amarillo, naranja o rojo en ese corte. */
+    conRetraso: number
+    /** Hojas a medias (o la primera que falta); vacía si todo llegó al 100 %. */
+    actividades: ActividadEnCurso[]
   } | null
+  /** Solo sin corte: previsto y actividades a hoy según el cronograma; null sin hojas programadas. */
+  plan: SituacionPlan | null
   /** Planeado y real guardados de cada corte, por fecha ascendente. */
   cortes: { fecha: FechaISO; pv: number; ev: number }[]
 }

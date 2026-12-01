@@ -1,6 +1,8 @@
 import { columnasDeReglas, leerReglasVigentes, reglasDeCharter } from '../admin/parametros'
 import {
+  situacionDelPlan,
   TIPOS_LISTA,
+  type ActividadEntrada,
   type AreaPublica,
   type CategoriaPublica,
   type CharterCrear,
@@ -15,6 +17,7 @@ import { v7 } from 'uuid'
 import type { UsuarioSesion } from '../../auth/sesiones'
 import type { BaseDatos } from '../../db/conexion'
 import {
+  actividad,
   area,
   categoria,
   charter,
@@ -25,7 +28,8 @@ import {
   type FilaCharter,
 } from '../../db/esquema'
 import { ErrorApi } from '../../errores'
-import { listarCortes } from '../cortes/servicio'
+import { hoyISO } from '../../util/hoy'
+import { ultimoCorteConSituacion } from '../cortes/servicio'
 import { rolEn } from './acceso'
 import { leerComplementos } from './complementos'
 
@@ -148,9 +152,42 @@ export async function listarCharters(
   const ultimoDe = async (c: FilaCharter): Promise<CharterResumen['ultimoCorte']> => {
     const ultimo = series.get(c.id)?.at(-1)
     if (!ultimo) return null
-    const r = (await listarCortes(db, c)).find((k) => k.fecha === ultimo.fecha)
-    return { ...ultimo, estado: r?.estado ?? 'sin_programar', vencidas: r?.vencidas ?? 0 }
+    const r = await ultimoCorteConSituacion(db, c)
+    return {
+      ...ultimo,
+      estado: r?.estado ?? 'sin_programar',
+      vencidas: r?.vencidas ?? 0,
+      conRetraso: r?.conRetraso ?? 0,
+      actividades: r?.actividades ?? [],
+    }
   }
+
+  // Sin corte: lo que toca hoy según el cronograma (una sola consulta para todos).
+  const sinCorte = filas.map((f) => f.charter.id).filter((id) => !series.has(id))
+  const actsDe = new Map<string, ActividadEntrada[]>()
+  if (sinCorte.length > 0) {
+    const acts = await db
+      .select({
+        id: actividad.id,
+        charterId: actividad.charterId,
+        padreId: actividad.padreId,
+        orden: actividad.orden,
+        nombre: actividad.nombre,
+        peso: actividad.peso,
+        inicio: actividad.inicio,
+        fin: actividad.fin,
+      })
+      .from(actividad)
+      .where(inArray(actividad.charterId, sinCorte))
+    for (const { charterId, ...a } of acts) {
+      const lista = actsDe.get(charterId) ?? []
+      lista.push(a)
+      actsDe.set(charterId, lista)
+    }
+  }
+  const hoy = hoyISO()
+  const planDe = (c: FilaCharter): CharterResumen['plan'] =>
+    series.has(c.id) ? null : situacionDelPlan(actsDe.get(c.id) ?? [], hoy, reglasDeCharter(c))
 
   return Promise.all(
     filas.map(async ({ charter: c, categoria: cat, area: ar, propietario }) => ({
@@ -165,6 +202,7 @@ export async function listarCharters(
       compartido: c.propietarioId === propietarioId ? null : (compartidos.get(c.id) ?? null),
       actualizadoEn: c.actualizadoEn,
       ultimoCorte: await ultimoDe(c),
+      plan: planDe(c),
       cortes: series.get(c.id) ?? [],
     })),
   )
