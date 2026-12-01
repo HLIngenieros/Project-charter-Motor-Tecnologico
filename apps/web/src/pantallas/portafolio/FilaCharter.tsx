@@ -2,19 +2,21 @@ import type { CharterResumen, Estado, EstadoCharter } from '@charter/shared'
 import { motion } from 'motion/react'
 import { Link } from 'react-router'
 import { Chip, ChipCategoria } from '../../componentes/Chip'
-import { MiniCurvaS } from '../../componentes/MiniCurvaS'
 import { diasEntre, fechaCorta, hoyISO, porcentaje } from '../../formato'
 import { escalonado, useVariantes } from '../../movimiento'
-import { ETIQUETA_ESTADO, tonoDe } from '../ficha/cronograma/estados'
+import { ETIQUETA_ESTADO } from '../ficha/cronograma/estados'
 import { NOMBRE_ROL } from '../ficha/DialogoCompartir'
 
 const EnlaceAnimado = motion.create(Link)
 
-/** Columnas fijas de la lista; la cabecera usa las mismas. Dueño solo desde `lg`. */
+/**
+ * Columnas fijas de la lista; la cabecera usa las mismas. Dueño y Actividad actual solo desde
+ * `lg`; la actividad toma su ancho completo desde `xl` para no ahogar el nombre a 1024 px.
+ */
 export function columnas(conDueno = false): string {
   return conDueno
-    ? 'md:grid-cols-[minmax(0,1fr)_180px_130px_150px] lg:grid-cols-[minmax(0,1fr)_140px_180px_120px_130px_140px]'
-    : 'md:grid-cols-[minmax(0,1fr)_180px_130px_150px] lg:grid-cols-[minmax(0,1fr)_200px_120px_140px_150px]'
+    ? 'md:grid-cols-[minmax(0,1fr)_170px_130px_140px] lg:grid-cols-[minmax(0,1fr)_110px_140px_170px_110px_120px] xl:grid-cols-[minmax(0,1fr)_130px_160px_200px_120px_130px]'
+    : 'md:grid-cols-[minmax(0,1fr)_170px_130px_140px] lg:grid-cols-[minmax(0,1fr)_150px_180px_120px_130px] xl:grid-cols-[minmax(0,1fr)_170px_220px_130px_140px]'
 }
 
 /** Barra de avance en el tono del semáforo del último corte. */
@@ -36,6 +38,66 @@ const ESTADO_PAUSA: Partial<Record<EstadoCharter, string>> = {
   pausado: 'Pausado',
   cerrado: 'Cerrado',
   cancelado: 'Cancelado',
+}
+
+/** Barra de avance: real en el tono del semáforo y marca del previsto. */
+function Barra({ pv, ev, estado }: { pv: number; ev?: number; estado?: Estado }) {
+  return (
+    <div className="relative mt-1.5 h-1.5 rounded-full bg-fondo" aria-hidden>
+      {ev !== undefined && estado && (
+        <span
+          className={`absolute inset-y-0 left-0 rounded-full ${BARRA[estado]}`}
+          style={{ width: `${Math.min(1, ev) * 100}%` }}
+        />
+      )}
+      <span
+        className="absolute inset-y-0 left-0 border-r-2 border-institucional"
+        style={{ width: `${Math.min(1, pv) * 100}%` }}
+      />
+    </div>
+  )
+}
+
+/** Hojas en curso del último corte o, sin corte, las que tocan hoy según el plan. */
+function ActividadActual({ charter: c }: { charter: CharterResumen }) {
+  const segun = c.ultimoCorte ? null : c.plan
+  const actividades = c.ultimoCorte?.actividades ?? c.plan?.actividades
+  if (!actividades) return null
+  if (actividades.length === 0)
+    return (
+      <span className="text-[0.8125rem] text-texto-2">{c.ultimoCorte ? 'Terminado' : '—'}</span>
+    )
+  const [primera, ...resto] = actividades
+  return (
+    <div className="min-w-0 text-[0.8125rem] leading-snug">
+      {segun && <div className="text-[0.75rem] text-texto-2">según plan</div>}
+      <div className="line-clamp-2 break-words text-tinta">
+        <span className="font-cifra text-xs text-texto-2">{primera!.item}</span> {primera!.nombre}
+      </div>
+      {resto.length > 0 && <div className="text-[0.75rem] text-texto-2">y {resto.length} más</div>}
+    </div>
+  )
+}
+
+/** Hojas con retraso y vencidas al último corte. */
+function Pendientes({ corte }: { corte: CharterResumen['ultimoCorte'] }) {
+  if (!corte) return <span className="text-texto-2">—</span>
+  if (corte.conRetraso === 0 && corte.vencidas === 0)
+    return <span className="font-semibold text-ok-texto">Al día</span>
+  return (
+    <>
+      {corte.conRetraso > 0 && (
+        <span className="block font-semibold text-naranja-texto">
+          {corte.conRetraso} con retraso
+        </span>
+      )}
+      {corte.vencidas > 0 && (
+        <span className="block font-semibold text-vencida">
+          {corte.vencidas === 1 ? '1 vencida' : `${corte.vencidas} vencidas`}
+        </span>
+      )}
+    </>
+  )
 }
 
 function hace(dias: number): string {
@@ -90,6 +152,9 @@ export function FilaCharter({
             c.compartido && <span>· de {c.propietario.nombre}</span>
           )}
         </div>
+        <div className="mt-2 lg:hidden">
+          <ActividadActual charter={c} />
+        </div>
       </div>
 
       {conDueno && (
@@ -101,45 +166,37 @@ export function FilaCharter({
       <div className="text-[0.78125rem] text-texto-2">
         {corte ? (
           <>
-            <b className="font-titulo text-[0.9375rem] font-semibold text-tinta tabular-nums">
-              {porcentaje(corte.ev)}
-            </b>{' '}
-            de {porcentaje(corte.pv)}
-            <div className="relative mt-1.5 h-1.5 rounded-full bg-fondo" aria-hidden>
-              <span
-                className={`absolute inset-y-0 left-0 rounded-full ${BARRA[corte.estado]}`}
-                style={{ width: `${Math.min(1, corte.ev) * 100}%` }}
-              />
-              <span
-                className="absolute inset-y-0 left-0 border-r-2 border-institucional"
-                style={{ width: `${Math.min(1, corte.pv) * 100}%` }}
-              />
+            <div>
+              Real{' '}
+              <b className="font-titulo text-[0.9375rem] font-semibold text-tinta tabular-nums">
+                {porcentaje(corte.ev)}
+              </b>
             </div>
+            <div className="tabular-nums">Previsto {porcentaje(corte.pv)}</div>
+            <span className="sr-only">Semáforo: {ETIQUETA_ESTADO[corte.estado]}</span>
+            <Barra pv={corte.pv} ev={corte.ev} estado={corte.estado} />
+          </>
+        ) : c.plan ? (
+          <>
+            <div>
+              Previsto a hoy{' '}
+              <b className="font-titulo text-[0.9375rem] font-semibold text-tinta tabular-nums">
+                {porcentaje(c.plan.pv)}
+              </b>
+            </div>
+            <Barra pv={c.plan.pv} />
           </>
         ) : (
-          'Registra el primer corte'
+          'Sin cronograma'
         )}
       </div>
 
       <div className="hidden lg:block">
-        {c.cortes.length > 0 && (
-          <MiniCurvaS puntos={c.cortes} estado={corte?.estado} ancho={120} alto={36} />
-        )}
+        <ActividadActual charter={c} />
       </div>
 
-      <div className="row-start-2 justify-self-end md:row-auto md:justify-self-start max-md:col-start-2">
-        {corte ? (
-          <>
-            <Chip tono={tonoDe(corte.estado)}>{ETIQUETA_ESTADO[corte.estado]}</Chip>
-            {corte.vencidas > 0 && (
-              <span className="mt-1 block text-[0.78125rem] font-semibold text-vencida max-md:text-right">
-                {corte.vencidas === 1 ? '1 vencida' : `${corte.vencidas} vencidas`}
-              </span>
-            )}
-          </>
-        ) : (
-          <Chip>Sin cortes</Chip>
-        )}
+      <div className="row-start-2 text-[0.8125rem] leading-snug md:row-auto max-md:col-start-2 max-md:text-right">
+        <Pendientes corte={corte} />
       </div>
 
       <div className="text-[0.84375rem] leading-snug text-tinta max-md:row-start-3">

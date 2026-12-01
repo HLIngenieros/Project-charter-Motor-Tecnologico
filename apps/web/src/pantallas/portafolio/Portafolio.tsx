@@ -255,11 +255,6 @@ export function Portafolio() {
   else
     contenido = (
       <>
-        <Tablero
-          datos={tablero}
-          semaforo={filtros.semaforo}
-          alPulsar={(semaforo) => cambiar({ semaforo })}
-        />
         <FiltrosPortafolio
           filtros={filtros}
           cambiar={cambiar}
@@ -294,8 +289,8 @@ export function Portafolio() {
             <div>Charter</div>
             {todos && <div className="hidden lg:block">Dueño</div>}
             <div>Avance</div>
-            <div className="hidden lg:block">Curva S</div>
-            <div>Estado</div>
+            <div className="hidden lg:block">Actividad actual</div>
+            <div>Pendientes</div>
             <div>Último corte</div>
           </div>
           {visibles.length > 0 ? (
@@ -314,6 +309,11 @@ export function Portafolio() {
             </div>
           )}
         </div>
+        <Tablero
+          datos={tablero}
+          semaforo={filtros.semaforo}
+          alPulsar={(semaforo) => cambiar({ semaforo })}
+        />
       </>
     )
 

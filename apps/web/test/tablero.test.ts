@@ -21,6 +21,7 @@ function charter(p: Partial<CharterResumen> & { id: string }): CharterResumen {
     compartido: null,
     actualizadoEn: '2026-11-01T10:00:00.000Z',
     ultimoCorte: null,
+    plan: null,
     cortes: [],
     ...p,
   }
@@ -33,7 +34,11 @@ function conCorte(
   pv = 0.5,
   ev = 0.4,
 ) {
-  return charter({ id, ultimoCorte: { fecha: HOY, pv, ev, estado, vencidas: 0 }, ...extra })
+  return charter({
+    id,
+    ultimoCorte: { fecha: HOY, pv, ev, estado, vencidas: 0, conRetraso: 0, actividades: [] },
+    ...extra,
+  })
 }
 
 const financiera = { id: 'a-fin', nombre: 'Financiera', activa: true }
@@ -98,7 +103,15 @@ describe('calcularTablero', () => {
     const viejo = (id: string, dias: number) =>
       charter({
         id,
-        ultimoCorte: { fecha: sumarDias(HOY, -dias), pv: 0, ev: 0, estado: 'al_dia', vencidas: 0 },
+        ultimoCorte: {
+          fecha: sumarDias(HOY, -dias),
+          pv: 0,
+          ev: 0,
+          estado: 'al_dia',
+          vencidas: 0,
+          conRetraso: 0,
+          actividades: [],
+        },
       })
     const t = calcularTablero([viejo('a', 31), viejo('b', 30), charter({ id: 'c' })], HOY)
     expect(t.sinCorteReciente).toBe(2)

@@ -46,6 +46,7 @@ const resumen = (d: CharterDetalle): CharterResumen => ({
   compartido: null,
   actualizadoEn: d.actualizadoEn,
   ultimoCorte: null,
+  plan: null,
   cortes: [],
 })
 

@@ -25,6 +25,7 @@ function charter(p: Partial<CharterResumen> & { id: string; nombre: string }): C
     compartido: null,
     actualizadoEn: '2026-11-01T10:00:00.000Z',
     ultimoCorte: null,
+    plan: null,
     cortes: [],
     ...p,
   }
@@ -36,6 +37,8 @@ const corte = (estado: 'atrasada' | 'al_dia', pv: number, ev: number) => ({
   ev,
   estado,
   vencidas: 0,
+  conRetraso: 0,
+  actividades: [],
 })
 
 const mios = [

@@ -33,13 +33,19 @@ function charter(p: Partial<CharterResumen> & { id: string; nombre: string }): C
     compartido: null,
     actualizadoEn: '2026-11-01T10:00:00.000Z',
     ultimoCorte: null,
+    plan: null,
     cortes: [],
     ...p,
   }
 }
 
 const tres = [
-  charter({ id: 'c1', nombre: 'Potenciación del área de TI', categoria: automatizacion }),
+  charter({
+    id: 'c1',
+    nombre: 'Potenciación del área de TI',
+    categoria: automatizacion,
+    plan: { pv: 0.12, actividades: [{ item: '2', nombre: 'Piloto' }] },
+  }),
   charter({
     id: 'c2',
     nombre: 'Plataforma de control de obra',
@@ -50,13 +56,26 @@ const tres = [
       ev: 0.2,
       estado: 'en_riesgo',
       vencidas: 0,
+      conRetraso: 0,
+      actividades: [],
     },
   }),
   charter({ id: 'c3', nombre: 'Consulta de especificaciones', codigo: 'C1' }),
   charter({
     id: 'c4',
     nombre: 'Mesa de ayuda',
-    ultimoCorte: { fecha: hoyISO(), pv: 0.382, ev: 0.269, estado: 'en_atencion', vencidas: 2 },
+    ultimoCorte: {
+      fecha: hoyISO(),
+      pv: 0.382,
+      ev: 0.269,
+      estado: 'en_atencion',
+      vencidas: 2,
+      conRetraso: 3,
+      actividades: [
+        { item: '1.2', nombre: 'Levantamiento' },
+        { item: '1.3', nombre: 'Diseño' },
+      ],
+    },
     cortes: [
       { fecha: sumarDias(hoyISO(), -14), pv: 0.1, ev: 0.08 },
       { fecha: sumarDias(hoyISO(), -7), pv: 0.25, ev: 0.18 },
@@ -156,19 +175,40 @@ describe('portafolio', () => {
     abrir(conLista(tres))
     const conCorte = await screen.findByRole('link', { name: /Plataforma de control/ })
     expect(within(conCorte).getByText('hace 30 días')).toHaveClass('text-amarillo-texto')
-    expect(within(conCorte).getByText('En riesgo')).toBeInTheDocument()
-    const sinCorte = screen.getByRole('link', { name: /Potenciación/ })
-    expect(within(sinCorte).getByText('Registra el primer corte')).toBeInTheDocument()
+    expect(within(conCorte).getByText('Semáforo: En riesgo')).toHaveClass('sr-only')
+    expect(within(conCorte).getByText('Al día')).toHaveClass('text-ok-texto')
+    expect(within(conCorte).getAllByText('Terminado').length).toBeGreaterThan(0)
+  })
+
+  it('sin corte muestra el plan a hoy, o «Sin cronograma»', async () => {
+    abrir(conLista(tres))
+    const conPlan = await screen.findByRole('link', { name: /Potenciación/ })
+    expect(conPlan).toHaveTextContent(/Previsto a hoy\s*12,0\s%/)
+    expect(conPlan).toHaveTextContent(/2\s*Piloto/)
+    expect(within(conPlan).getAllByText('según plan').length).toBeGreaterThan(0)
+    expect(within(conPlan).getByText('—')).toBeInTheDocument()
+    const sinPlan = screen.getByRole('link', { name: /Consulta de especificaciones/ })
+    expect(within(sinPlan).getByText('Sin cronograma')).toBeInTheDocument()
+  })
+
+  it('la lista va antes del tablero', async () => {
+    abrir(conLista(tres))
+    const fila = await screen.findByRole('link', { name: /Mesa de ayuda/ })
+    const tablero = screen.getByRole('region', { name: 'Tablero' })
+    expect(fila.compareDocumentPosition(tablero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 
 describe('avance en el portafolio', () => {
-  it('muestra real de planeado, el chip del último corte y las vencidas', async () => {
+  it('muestra real y previsto, actividad actual y pendientes del último corte', async () => {
     abrir(conLista(tres))
     const fila = await screen.findByRole('link', { name: /Mesa de ayuda/ })
-    expect(within(fila).getByText(/26,9\s%/)).toBeInTheDocument()
-    expect(fila).toHaveTextContent(/26,9\s% de 38,2\s%/)
-    expect(within(fila).getByText('En atención')).toBeInTheDocument()
+    expect(fila).toHaveTextContent(/Real\s*26,9\s%/)
+    expect(fila).toHaveTextContent(/Previsto\s*38,2\s%/)
+    expect(within(fila).getByText('Semáforo: En atención')).toHaveClass('sr-only')
+    expect(fila).toHaveTextContent(/1\.2\s*Levantamiento/)
+    expect(within(fila).getAllByText('y 1 más').length).toBeGreaterThan(0)
+    expect(within(fila).getByText('3 con retraso')).toHaveClass('text-naranja-texto')
     expect(within(fila).getByText('2 vencidas')).toHaveClass('text-vencida')
     expect(within(fila).getByText('hoy')).not.toHaveClass('text-amarillo-texto')
   })
