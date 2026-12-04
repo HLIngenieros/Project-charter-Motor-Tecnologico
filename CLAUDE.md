@@ -138,6 +138,7 @@ Memoria del proyecto para Claude. Mantenerla breve: si algo cambia, se edita la 
 - `npm run e2e`: Playwright con API (`e2e/servidor.ts`, PGlite en memoria con Admin `admin.e2e@…`) y web propias en 3300 y 5300; reutiliza servidores ya levantados en esos puertos.
 - `npm run migrar` aplica migraciones y semilla a la base de `DATABASE_URL`; `npm run build:vercel` = migrar + build (lo usa Vercel).
 - Producción: `vercel deploy --prod` (sube lo que deja `.vercelignore`), `vercel env ls|add`, `vercel ls`. Contra Neon desde el PC: `DATABASE_URL=<neon> npm run admin -- …`. La cadena de Neon no está en el repo: pedirla al usuario o leerla con el MCP de Neon (`get_connection_string`).
+- Desde el 2026-12-04 las CLIs y los MCP de Vercel y Neon (plugins `vercel-plugin@vercel` y `neon-postgres@neon`) usan las cuentas personales del usuario (`rovalle1987`, equipo «Ramiro»; Neon sin proyectos), que **no ven** `grupo-hl/project-charter` ni su base. Para operar producción hace falta la invitación de `TransformacionDigitalHL` o iniciar sesión con esa cuenta (`vercel login`, `neon auth`, `/mcp`).
 - Admin: registrar la cuenta y luego `npm run admin -- --promover <correo>` (`--quitar` lo retira).
 - Si Claude levanta `npm run dev` para verificar, al terminar debe matar **todo el árbol** (`concurrently` y `tsx watch`), no solo el proceso del puerto: un `tsx watch` huérfano relanza la API al cambiar el código y ocupa el 3100 (EADDRINUSE).
 
